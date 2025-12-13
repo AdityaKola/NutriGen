@@ -1,97 +1,25 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Upload, Clock, Users, Flame, ChefHat, Filter, Image as ImageIcon } from 'lucide-react';
+import { Search, Clock, Users, Flame, ChefHat, Filter, Loader2, Trash2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useRecipes } from '@/hooks/useRecipes';
 import gsap from 'gsap';
 
-interface Recipe {
-  id: string;
-  title: string;
-  description: string;
-  image: string;
-  calories: number;
-  time: string;
-  servings: number;
-  difficulty: 'Easy' | 'Medium' | 'Hard';
-  tags: string[];
+interface Ingredient {
+  name: string;
+  amount: string;
 }
 
-const sampleRecipes: Recipe[] = [
-  {
-    id: '1',
-    title: 'Mediterranean Quinoa Bowl',
-    description: 'A vibrant bowl packed with protein-rich quinoa, fresh vegetables, and tangy feta cheese.',
-    image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400',
-    calories: 420,
-    time: '25 min',
-    servings: 2,
-    difficulty: 'Easy',
-    tags: ['High Protein', 'Vegetarian', 'Healthy'],
-  },
-  {
-    id: '2',
-    title: 'Grilled Salmon with Asparagus',
-    description: 'Omega-3 rich salmon paired with perfectly grilled asparagus and lemon herb butter.',
-    image: 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400',
-    calories: 380,
-    time: '30 min',
-    servings: 2,
-    difficulty: 'Medium',
-    tags: ['Omega-3', 'Low Carb', 'Keto'],
-  },
-  {
-    id: '3',
-    title: 'Avocado Toast with Poached Eggs',
-    description: 'Creamy avocado on whole grain toast topped with perfectly poached eggs.',
-    image: 'https://images.unsplash.com/photo-1541519227354-08fa5d50c44d?w=400',
-    calories: 350,
-    time: '15 min',
-    servings: 1,
-    difficulty: 'Easy',
-    tags: ['Breakfast', 'Quick', 'Healthy Fats'],
-  },
-  {
-    id: '4',
-    title: 'Thai Green Curry',
-    description: 'Aromatic coconut curry with vegetables and your choice of protein.',
-    image: 'https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?w=400',
-    calories: 450,
-    time: '35 min',
-    servings: 4,
-    difficulty: 'Medium',
-    tags: ['Asian', 'Spicy', 'Gluten-Free'],
-  },
-  {
-    id: '5',
-    title: 'Greek Yogurt Parfait',
-    description: 'Layers of creamy Greek yogurt, fresh berries, and crunchy granola.',
-    image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=400',
-    calories: 280,
-    time: '5 min',
-    servings: 1,
-    difficulty: 'Easy',
-    tags: ['Breakfast', 'High Protein', 'Quick'],
-  },
-  {
-    id: '6',
-    title: 'Chicken Stir-Fry',
-    description: 'Tender chicken with colorful vegetables in a savory soy-ginger sauce.',
-    image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400',
-    calories: 320,
-    time: '20 min',
-    servings: 2,
-    difficulty: 'Easy',
-    tags: ['High Protein', 'Quick', 'Asian'],
-  },
-];
-
 const Recipes = () => {
+  const { recipes, loading, generating, generateRecipe, deleteRecipe } = useRecipes();
   const [searchQuery, setSearchQuery] = useState('');
   const [ingredients, setIngredients] = useState('');
-  const [recipes, setRecipes] = useState<Recipe[]>(sampleRecipes);
-  const [activeTab, setActiveTab] = useState<'search' | 'ingredients' | 'image'>('search');
+  const [activeTab, setActiveTab] = useState<'search' | 'ingredients'>('search');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedRecipe, setSelectedRecipe] = useState<typeof recipes[0] | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -106,20 +34,44 @@ const Recipes = () => {
       { opacity: 0, y: 40 },
       { opacity: 1, y: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out', delay: 0.3 }
     );
-  }, []);
+  }, [recipes]);
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case 'Easy':
-        return 'text-emerald-400 bg-emerald-400/20';
-      case 'Medium':
-        return 'text-amber-400 bg-amber-400/20';
-      case 'Hard':
-        return 'text-rose-400 bg-rose-400/20';
-      default:
-        return 'text-primary bg-primary/20';
-    }
+  const handleGenerate = async () => {
+    const prompt = activeTab === 'search' 
+      ? `Generate a healthy recipe for: ${searchQuery}`
+      : `Generate a healthy recipe using these ingredients: ${ingredients}`;
+    
+    await generateRecipe(prompt);
+    setSearchQuery('');
+    setIngredients('');
   };
+
+  const filteredRecipes = recipes.filter((recipe) =>
+    recipe.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    recipe.tags?.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  const getDifficultyColor = (prepTime: number | null, cookTime: number | null) => {
+    const totalTime = (prepTime || 0) + (cookTime || 0);
+    if (totalTime <= 20) return 'text-emerald-400 bg-emerald-400/20';
+    if (totalTime <= 40) return 'text-amber-400 bg-amber-400/20';
+    return 'text-rose-400 bg-rose-400/20';
+  };
+
+  const getDifficultyLabel = (prepTime: number | null, cookTime: number | null) => {
+    const totalTime = (prepTime || 0) + (cookTime || 0);
+    if (totalTime <= 20) return 'Easy';
+    if (totalTime <= 40) return 'Medium';
+    return 'Hard';
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -137,8 +89,8 @@ const Recipes = () => {
               Generate <span className="gradient-text">Healthy Recipes</span>
             </h1>
             <p className="text-lg text-muted-foreground">
-              Enter ingredients, search for dishes, or upload a photo to discover
-              delicious and nutritious recipes.
+              Enter ingredients or search for dishes to discover
+              delicious and nutritious AI-generated recipes.
             </p>
           </div>
 
@@ -154,7 +106,7 @@ const Recipes = () => {
                 }`}
               >
                 <Search className="w-4 h-4" />
-                Search Recipes
+                Search/Generate
               </button>
               <button
                 onClick={() => setActiveTab('ingredients')}
@@ -167,17 +119,6 @@ const Recipes = () => {
                 <Filter className="w-4 h-4" />
                 By Ingredients
               </button>
-              <button
-                onClick={() => setActiveTab('image')}
-                className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all ${
-                  activeTab === 'image'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <ImageIcon className="w-4 h-4" />
-                Upload Photo
-              </button>
             </div>
 
             {/* Search Input */}
@@ -188,12 +129,21 @@ const Recipes = () => {
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search for recipes (e.g., 'healthy pasta', 'low carb dinner')"
+                    placeholder="Search or generate recipes (e.g., 'healthy pasta', 'low carb dinner')"
                     className="pl-12 h-14 bg-muted/50 border-border/50 text-lg"
                   />
                 </div>
-                <Button className="h-14 px-8 bg-gradient-to-r from-primary to-accent text-primary-foreground">
-                  Search
+                <Button 
+                  className="h-14 px-8 bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2"
+                  onClick={handleGenerate}
+                  disabled={generating || !searchQuery.trim()}
+                >
+                  {generating ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  Generate
                 </Button>
               </div>
             )}
@@ -208,95 +158,184 @@ const Recipes = () => {
                     placeholder="Enter ingredients (e.g., 'chicken, broccoli, garlic')"
                     className="h-14 bg-muted/50 border-border/50 text-lg"
                   />
-                  <Button className="h-14 px-8 bg-gradient-to-r from-primary to-accent text-primary-foreground">
+                  <Button 
+                    className="h-14 px-8 bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2"
+                    onClick={handleGenerate}
+                    disabled={generating || !ingredients.trim()}
+                  >
+                    {generating ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
                     Generate
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Separate ingredients with commas. AI will suggest recipes using what you have.
+                  Separate ingredients with commas. AI will generate recipes using what you have.
                 </p>
-              </div>
-            )}
-
-            {/* Image Upload */}
-            {activeTab === 'image' && (
-              <div className="glass-card p-8 rounded-2xl border-dashed border-2 border-border hover:border-primary/50 transition-colors cursor-pointer text-center">
-                <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-lg font-medium text-foreground mb-2">
-                  Upload a photo of your ingredients
-                </p>
-                <p className="text-muted-foreground mb-4">
-                  AI will detect ingredients and suggest matching recipes
-                </p>
-                <Button variant="outline" className="border-primary/50 text-primary hover:bg-primary/10">
-                  Choose File
-                </Button>
               </div>
             )}
           </div>
 
           {/* Recipe Grid */}
-          <div ref={containerRef} className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {recipes.map((recipe) => (
-              <div
-                key={recipe.id}
-                className="recipe-card glass-card rounded-2xl overflow-hidden group cursor-pointer feature-card"
-              >
-                {/* Image */}
-                <div className="relative h-48 overflow-hidden">
-                  <img
-                    src={recipe.image}
-                    alt={recipe.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
-                  <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${getDifficultyColor(recipe.difficulty)}`}>
-                      {recipe.difficulty}
-                    </span>
-                    <span className="flex items-center gap-1 text-sm text-foreground">
-                      <Flame className="w-4 h-4 text-primary" />
-                      {recipe.calories} cal
-                    </span>
-                  </div>
-                </div>
-
-                {/* Content */}
-                <div className="p-5">
-                  <h3 className="text-lg font-display font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
-                    {recipe.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                    {recipe.description}
-                  </p>
-
-                  {/* Meta */}
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-4 h-4" />
-                      {recipe.time}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Users className="w-4 h-4" />
-                      {recipe.servings} servings
-                    </span>
-                  </div>
-
-                  {/* Tags */}
-                  <div className="flex flex-wrap gap-2">
-                    {recipe.tags.slice(0, 3).map((tag, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 rounded-md bg-muted text-xs text-muted-foreground"
-                      >
-                        {tag}
+          {filteredRecipes.length === 0 ? (
+            <div className="text-center py-16">
+              <ChefHat className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+              <h3 className="text-xl font-display font-semibold mb-2">No recipes yet</h3>
+              <p className="text-muted-foreground mb-6">
+                Generate your first AI-powered recipe by entering a dish or ingredients above!
+              </p>
+            </div>
+          ) : (
+            <div ref={containerRef} className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredRecipes.map((recipe) => (
+                <div
+                  key={recipe.id}
+                  className="recipe-card glass-card rounded-2xl overflow-hidden group cursor-pointer feature-card"
+                  onClick={() => {
+                    setSelectedRecipe(recipe);
+                    setDialogOpen(true);
+                  }}
+                >
+                  {/* Image Placeholder */}
+                  <div className="relative h-48 overflow-hidden bg-gradient-to-br from-primary/20 to-accent/20">
+                    {recipe.image_url ? (
+                      <img
+                        src={recipe.image_url}
+                        alt={recipe.title}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ChefHat className="w-16 h-16 text-primary/50" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
+                    <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
+                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getDifficultyColor(recipe.prep_time_minutes, recipe.cook_time_minutes)}`}>
+                        {getDifficultyLabel(recipe.prep_time_minutes, recipe.cook_time_minutes)}
                       </span>
-                    ))}
+                      <span className="flex items-center gap-1 text-sm text-foreground">
+                        <Flame className="w-4 h-4 text-primary" />
+                        {recipe.calories_per_serving || 0} cal
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Content */}
+                  <div className="p-5">
+                    <h3 className="text-lg font-display font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
+                      {recipe.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                      {recipe.description || 'A delicious AI-generated recipe.'}
+                    </p>
+
+                    {/* Meta */}
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" />
+                        {(recipe.prep_time_minutes || 0) + (recipe.cook_time_minutes || 0)} min
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Users className="w-4 h-4" />
+                        {recipe.servings || 1} servings
+                      </span>
+                    </div>
+
+                    {/* Tags */}
+                    <div className="flex flex-wrap gap-2">
+                      {recipe.tags?.slice(0, 3).map((tag, index) => (
+                        <span
+                          key={index}
+                          className="px-2 py-1 rounded-md bg-muted text-xs text-muted-foreground"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {/* Recipe Detail Dialog */}
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+              {selectedRecipe && (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="text-2xl font-display">{selectedRecipe.title}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-6 pt-4">
+                    <p className="text-muted-foreground">{selectedRecipe.description}</p>
+                    
+                    {/* Nutrition */}
+                    <div className="grid grid-cols-4 gap-4">
+                      <div className="text-center p-3 rounded-lg bg-muted/50">
+                        <div className="font-bold text-primary">{selectedRecipe.calories_per_serving || 0}</div>
+                        <div className="text-xs text-muted-foreground">Calories</div>
+                      </div>
+                      <div className="text-center p-3 rounded-lg bg-muted/50">
+                        <div className="font-bold text-primary">{selectedRecipe.protein_grams || 0}g</div>
+                        <div className="text-xs text-muted-foreground">Protein</div>
+                      </div>
+                      <div className="text-center p-3 rounded-lg bg-muted/50">
+                        <div className="font-bold text-primary">{selectedRecipe.carbs_grams || 0}g</div>
+                        <div className="text-xs text-muted-foreground">Carbs</div>
+                      </div>
+                      <div className="text-center p-3 rounded-lg bg-muted/50">
+                        <div className="font-bold text-primary">{selectedRecipe.fat_grams || 0}g</div>
+                        <div className="text-xs text-muted-foreground">Fat</div>
+                      </div>
+                    </div>
+
+                    {/* Ingredients */}
+                    <div>
+                      <h4 className="font-semibold mb-3">Ingredients</h4>
+                      <ul className="space-y-2">
+                        {(selectedRecipe.ingredients as unknown as Ingredient[])?.map((ing: Ingredient, i: number) => (
+                          <li key={i} className="flex items-center gap-2 text-sm">
+                            <span className="w-2 h-2 rounded-full bg-primary" />
+                            {ing.amount} {ing.name}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Instructions */}
+                    <div>
+                      <h4 className="font-semibold mb-3">Instructions</h4>
+                      <ol className="space-y-3">
+                        {selectedRecipe.instructions?.map((step, i) => (
+                          <li key={i} className="flex gap-3 text-sm">
+                            <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-bold">
+                              {i + 1}
+                            </span>
+                            {step}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        deleteRecipe(selectedRecipe.id);
+                        setDialogOpen(false);
+                      }}
+                      className="w-full"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete Recipe
+                    </Button>
+                  </div>
+                </>
+              )}
+            </DialogContent>
+          </Dialog>
         </div>
       </main>
 
