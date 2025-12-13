@@ -1,109 +1,45 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Target, Dumbbell, Scale, Utensils, Download, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, Target, Dumbbell, Scale, Utensils, Plus, Loader2, Trash2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useMealPlanner } from '@/hooks/useMealPlanner';
 import gsap from 'gsap';
 
-interface Meal {
-  type: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
-  name: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-}
-
-interface DayPlan {
-  day: string;
-  meals: Meal[];
-  totalCalories: number;
-}
-
-const weeklyPlan: DayPlan[] = [
-  {
-    day: 'Monday',
-    totalCalories: 1850,
-    meals: [
-      { type: 'Breakfast', name: 'Greek Yogurt Parfait with Berries', calories: 320, protein: 20, carbs: 45, fat: 8 },
-      { type: 'Lunch', name: 'Grilled Chicken Quinoa Bowl', calories: 520, protein: 42, carbs: 48, fat: 14 },
-      { type: 'Snack', name: 'Apple with Almond Butter', calories: 210, protein: 6, carbs: 28, fat: 10 },
-      { type: 'Dinner', name: 'Baked Salmon with Vegetables', calories: 480, protein: 38, carbs: 22, fat: 26 },
-      { type: 'Snack', name: 'Mixed Nuts', calories: 180, protein: 5, carbs: 8, fat: 16 },
-    ],
-  },
-  {
-    day: 'Tuesday',
-    totalCalories: 1920,
-    meals: [
-      { type: 'Breakfast', name: 'Avocado Toast with Eggs', calories: 380, protein: 18, carbs: 32, fat: 22 },
-      { type: 'Lunch', name: 'Mediterranean Salad with Feta', calories: 450, protein: 15, carbs: 35, fat: 28 },
-      { type: 'Snack', name: 'Protein Smoothie', calories: 280, protein: 25, carbs: 30, fat: 6 },
-      { type: 'Dinner', name: 'Turkey Stir-Fry with Brown Rice', calories: 550, protein: 40, carbs: 55, fat: 16 },
-      { type: 'Snack', name: 'Cottage Cheese with Pineapple', calories: 160, protein: 14, carbs: 18, fat: 3 },
-    ],
-  },
-  {
-    day: 'Wednesday',
-    totalCalories: 1780,
-    meals: [
-      { type: 'Breakfast', name: 'Oatmeal with Banana and Honey', calories: 350, protein: 10, carbs: 65, fat: 7 },
-      { type: 'Lunch', name: 'Tuna Wrap with Mixed Greens', calories: 420, protein: 32, carbs: 38, fat: 15 },
-      { type: 'Snack', name: 'Hummus with Carrots', calories: 180, protein: 6, carbs: 22, fat: 8 },
-      { type: 'Dinner', name: 'Chicken Tikka with Cauliflower Rice', calories: 520, protein: 45, carbs: 18, fat: 28 },
-      { type: 'Snack', name: 'Greek Yogurt', calories: 150, protein: 15, carbs: 12, fat: 4 },
-    ],
-  },
-  {
-    day: 'Thursday',
-    totalCalories: 1890,
-    meals: [
-      { type: 'Breakfast', name: 'Spinach and Feta Omelet', calories: 320, protein: 24, carbs: 6, fat: 22 },
-      { type: 'Lunch', name: 'Beef and Vegetable Soup', calories: 380, protein: 28, carbs: 32, fat: 14 },
-      { type: 'Snack', name: 'Trail Mix', calories: 220, protein: 6, carbs: 24, fat: 12 },
-      { type: 'Dinner', name: 'Grilled Shrimp Tacos', calories: 580, protein: 35, carbs: 48, fat: 24 },
-      { type: 'Snack', name: 'Dark Chocolate', calories: 150, protein: 2, carbs: 16, fat: 10 },
-    ],
-  },
-  {
-    day: 'Friday',
-    totalCalories: 1820,
-    meals: [
-      { type: 'Breakfast', name: 'Chia Seed Pudding', calories: 280, protein: 8, carbs: 35, fat: 14 },
-      { type: 'Lunch', name: 'Asian Chicken Lettuce Wraps', calories: 380, protein: 32, carbs: 18, fat: 20 },
-      { type: 'Snack', name: 'Rice Cakes with PB', calories: 200, protein: 7, carbs: 26, fat: 9 },
-      { type: 'Dinner', name: 'Baked Cod with Sweet Potato', calories: 520, protein: 40, carbs: 45, fat: 14 },
-      { type: 'Snack', name: 'Edamame', calories: 180, protein: 15, carbs: 12, fat: 8 },
-    ],
-  },
-  {
-    day: 'Saturday',
-    totalCalories: 2050,
-    meals: [
-      { type: 'Breakfast', name: 'Whole Grain Pancakes with Fruit', calories: 420, protein: 12, carbs: 68, fat: 12 },
-      { type: 'Lunch', name: 'Grilled Veggie Burger', calories: 480, protein: 22, carbs: 52, fat: 20 },
-      { type: 'Snack', name: 'Fruit Salad', calories: 150, protein: 2, carbs: 38, fat: 1 },
-      { type: 'Dinner', name: 'Herb Roasted Chicken', calories: 620, protein: 52, carbs: 28, fat: 32 },
-      { type: 'Snack', name: 'Cheese and Crackers', calories: 220, protein: 8, carbs: 18, fat: 14 },
-    ],
-  },
-  {
-    day: 'Sunday',
-    totalCalories: 1950,
-    meals: [
-      { type: 'Breakfast', name: 'Eggs Benedict (Healthy)', calories: 450, protein: 26, carbs: 32, fat: 24 },
-      { type: 'Lunch', name: 'Lentil and Vegetable Curry', calories: 420, protein: 18, carbs: 58, fat: 12 },
-      { type: 'Snack', name: 'Smoothie Bowl', calories: 280, protein: 10, carbs: 48, fat: 6 },
-      { type: 'Dinner', name: 'Grilled Steak with Asparagus', calories: 580, protein: 48, carbs: 12, fat: 38 },
-      { type: 'Snack', name: 'Frozen Yogurt', calories: 160, protein: 5, carbs: 28, fat: 4 },
-    ],
-  },
-];
-
 const MealPlanner = () => {
+  const {
+    mealPlans,
+    currentPlan,
+    loading,
+    generating,
+    setCurrentPlan,
+    createMealPlan,
+    addMealToPlan,
+    removeMealFromPlan,
+    deleteMealPlan,
+    generateAIMealPlan,
+  } = useMealPlanner();
+
   const [goal, setGoal] = useState('weight-loss');
-  const [selectedDay, setSelectedDay] = useState(0);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [addMealDialogOpen, setAddMealDialogOpen] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+  const [newPlan, setNewPlan] = useState({
+    name: '',
+    start_date: new Date().toISOString().split('T')[0],
+    end_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+  });
+  const [newMeal, setNewMeal] = useState({
+    meal_date: new Date().toISOString().split('T')[0],
+    meal_type: 'Breakfast' as string,
+    custom_meal_name: '',
+    notes: '',
+  });
 
   useEffect(() => {
     gsap.fromTo(
@@ -117,7 +53,43 @@ const MealPlanner = () => {
       { opacity: 0, scale: 0.95 },
       { opacity: 1, scale: 1, duration: 0.5, stagger: 0.05, ease: 'power3.out', delay: 0.3 }
     );
-  }, []);
+  }, [currentPlan]);
+
+  const handleCreatePlan = async () => {
+    if (!newPlan.name) return;
+    await createMealPlan(newPlan.name, newPlan.start_date, newPlan.end_date);
+    setNewPlan({
+      name: '',
+      start_date: new Date().toISOString().split('T')[0],
+      end_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    });
+    setCreateDialogOpen(false);
+  };
+
+  const handleAddMeal = async () => {
+    if (!currentPlan || !newMeal.custom_meal_name) return;
+    await addMealToPlan(currentPlan.id, {
+      meal_date: newMeal.meal_date,
+      meal_type: newMeal.meal_type,
+      custom_meal_name: newMeal.custom_meal_name,
+      notes: newMeal.notes || null,
+    });
+    setNewMeal({
+      meal_date: new Date().toISOString().split('T')[0],
+      meal_type: 'Breakfast',
+      custom_meal_name: '',
+      notes: '',
+    });
+    setAddMealDialogOpen(false);
+  };
+
+  const handleGenerateAIPlan = async () => {
+    const goalLabel = goal === 'weight-loss' ? 'weight loss' : goal === 'muscle-gain' ? 'muscle gain' : 'balanced nutrition';
+    const suggestion = await generateAIMealPlan(goalLabel);
+    if (suggestion) {
+      setAiSuggestion(suggestion);
+    }
+  };
 
   const getMealTypeColor = (type: string) => {
     switch (type) {
@@ -133,6 +105,22 @@ const MealPlanner = () => {
         return 'from-primary to-accent';
     }
   };
+
+  // Group meals by date
+  const mealsByDate = currentPlan?.items.reduce((acc, item) => {
+    const date = item.meal_date;
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(item);
+    return acc;
+  }, {} as Record<string, typeof currentPlan.items>) || {};
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -154,7 +142,7 @@ const MealPlanner = () => {
             </p>
           </div>
 
-          {/* Goal Selection */}
+          {/* Goal Selection & Actions */}
           <div className="max-w-4xl mx-auto mb-8">
             <div className="glass-card p-6 rounded-2xl">
               <div className="grid md:grid-cols-4 gap-4">
@@ -188,146 +176,258 @@ const MealPlanner = () => {
                 </div>
 
                 <div>
-                  <label className="text-sm text-muted-foreground mb-2 block">Daily Calories</label>
-                  <div className="h-10 px-4 bg-muted/50 rounded-lg flex items-center text-foreground font-medium">
-                    1,800 - 2,000 kcal
-                  </div>
+                  <label className="text-sm text-muted-foreground mb-2 block">Current Plan</label>
+                  <Select
+                    value={currentPlan?.id || ''}
+                    onValueChange={(id) => {
+                      const plan = mealPlans.find((p) => p.id === id);
+                      if (plan) setCurrentPlan(plan);
+                    }}
+                  >
+                    <SelectTrigger className="bg-muted/50 border-border/50">
+                      <SelectValue placeholder="Select a plan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {mealPlans.map((plan) => (
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {plan.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div>
-                  <label className="text-sm text-muted-foreground mb-2 block">Meals per Day</label>
-                  <div className="h-10 px-4 bg-muted/50 rounded-lg flex items-center text-foreground font-medium">
-                    5 meals
-                  </div>
+                <div className="flex items-end">
+                  <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full gap-2">
+                        <Plus className="w-4 h-4" />
+                        New Plan
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create Meal Plan</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 pt-4">
+                        <div>
+                          <Label>Plan Name</Label>
+                          <Input
+                            value={newPlan.name}
+                            onChange={(e) => setNewPlan({ ...newPlan, name: e.target.value })}
+                            placeholder="e.g., January Weight Loss"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label>Start Date</Label>
+                            <Input
+                              type="date"
+                              value={newPlan.start_date}
+                              onChange={(e) => setNewPlan({ ...newPlan, start_date: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>End Date</Label>
+                            <Input
+                              type="date"
+                              value={newPlan.end_date}
+                              onChange={(e) => setNewPlan({ ...newPlan, end_date: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                        <Button onClick={handleCreatePlan} className="w-full" disabled={!newPlan.name}>
+                          Create Plan
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
                 </div>
 
-                <div className="flex items-end gap-2">
-                  <Button className="flex-1 bg-gradient-to-r from-primary to-accent text-primary-foreground">
-                    <Utensils className="w-4 h-4 mr-2" />
-                    Regenerate
+                <div className="flex items-end">
+                  <Button
+                    onClick={handleGenerateAIPlan}
+                    disabled={generating}
+                    className="w-full bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2"
+                  >
+                    {generating ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    AI Suggest
                   </Button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Week Overview */}
-          <div className="max-w-6xl mx-auto mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-display font-semibold">This Week</h2>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Download className="w-4 h-4" />
-                  Export PDF
-                </Button>
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Share2 className="w-4 h-4" />
-                  Share
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-2">
-              {weeklyPlan.map((day, index) => (
-                <button
-                  key={day.day}
-                  onClick={() => setSelectedDay(index)}
-                  className={`day-card p-4 rounded-xl text-center transition-all ${
-                    selectedDay === index
-                      ? 'glass-card border-primary glow-primary'
-                      : 'glass-card hover:bg-muted/50'
-                  }`}
-                >
-                  <div className="text-xs text-muted-foreground mb-1">
-                    {day.day.slice(0, 3)}
-                  </div>
-                  <div className={`text-lg font-display font-bold ${selectedDay === index ? 'text-primary' : 'text-foreground'}`}>
-                    {index + 1}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {day.totalCalories} cal
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Selected Day Detail */}
-          <div className="max-w-6xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => setSelectedDay(Math.max(0, selectedDay - 1))}
-                  className="p-2 rounded-lg hover:bg-muted/50 transition-colors"
-                  disabled={selectedDay === 0}
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <h2 className="text-2xl font-display font-bold">
-                  {weeklyPlan[selectedDay].day}
-                </h2>
-                <button
-                  onClick={() => setSelectedDay(Math.min(6, selectedDay + 1))}
-                  className="p-2 rounded-lg hover:bg-muted/50 transition-colors"
-                  disabled={selectedDay === 6}
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-display font-bold gradient-text">
-                  {weeklyPlan[selectedDay].totalCalories} kcal
+          {/* AI Suggestion */}
+          {aiSuggestion && (
+            <div className="max-w-4xl mx-auto mb-8">
+              <div className="glass-card p-6 rounded-2xl">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-display font-semibold flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-primary" />
+                    AI Meal Suggestion
+                  </h3>
+                  <Button variant="ghost" size="sm" onClick={() => setAiSuggestion(null)}>
+                    Dismiss
+                  </Button>
                 </div>
-                <div className="text-sm text-muted-foreground">Total for the day</div>
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <pre className="whitespace-pre-wrap text-sm text-muted-foreground bg-muted/50 p-4 rounded-lg">
+                    {aiSuggestion}
+                  </pre>
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="space-y-4">
-              {weeklyPlan[selectedDay].meals.map((meal, index) => (
-                <div
-                  key={index}
-                  className="glass-card p-5 rounded-xl flex items-center gap-6 hover:bg-muted/30 transition-all group"
-                >
-                  {/* Meal Type */}
-                  <div className={`w-16 h-16 rounded-xl bg-gradient-to-br ${getMealTypeColor(meal.type)} flex items-center justify-center flex-shrink-0`}>
-                    <Utensils className="w-7 h-7 text-white" />
-                  </div>
-
-                  {/* Meal Info */}
-                  <div className="flex-1">
-                    <div className="text-sm text-muted-foreground mb-1">{meal.type}</div>
-                    <h3 className="text-lg font-display font-semibold text-foreground group-hover:text-primary transition-colors">
-                      {meal.name}
-                    </h3>
-                  </div>
-
-                  {/* Macros */}
-                  <div className="hidden md:flex items-center gap-6">
-                    <div className="text-center">
-                      <div className="text-lg font-bold text-foreground">{meal.protein}g</div>
-                      <div className="text-xs text-muted-foreground">Protein</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-lg font-bold text-foreground">{meal.carbs}g</div>
-                      <div className="text-xs text-muted-foreground">Carbs</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-lg font-bold text-foreground">{meal.fat}g</div>
-                      <div className="text-xs text-muted-foreground">Fat</div>
-                    </div>
-                  </div>
-
-                  {/* Calories */}
-                  <div className="text-right">
-                    <div className="text-xl font-display font-bold text-primary">
-                      {meal.calories}
-                    </div>
-                    <div className="text-xs text-muted-foreground">kcal</div>
-                  </div>
-                </div>
-              ))}
+          {/* Meal Plan Content */}
+          {!currentPlan ? (
+            <div className="max-w-4xl mx-auto text-center py-16">
+              <Calendar className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+              <h3 className="text-xl font-display font-semibold mb-2">No meal plan selected</h3>
+              <p className="text-muted-foreground mb-6">
+                Create a new meal plan to start planning your weekly meals!
+              </p>
+              <Button onClick={() => setCreateDialogOpen(true)} className="gap-2">
+                <Plus className="w-4 h-4" />
+                Create Your First Plan
+              </Button>
             </div>
-          </div>
+          ) : (
+            <div className="max-w-6xl mx-auto">
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-2xl font-display font-bold">{currentPlan.name}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(currentPlan.start_date).toLocaleDateString()} -{' '}
+                    {new Date(currentPlan.end_date).toLocaleDateString()}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Dialog open={addMealDialogOpen} onOpenChange={setAddMealDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="gap-2">
+                        <Plus className="w-4 h-4" />
+                        Add Meal
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Add Meal to Plan</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 pt-4">
+                        <div>
+                          <Label>Date</Label>
+                          <Input
+                            type="date"
+                            value={newMeal.meal_date}
+                            onChange={(e) => setNewMeal({ ...newMeal, meal_date: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <Label>Meal Type</Label>
+                          <Select
+                            value={newMeal.meal_type}
+                            onValueChange={(value) => setNewMeal({ ...newMeal, meal_type: value })}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Breakfast">Breakfast</SelectItem>
+                              <SelectItem value="Lunch">Lunch</SelectItem>
+                              <SelectItem value="Dinner">Dinner</SelectItem>
+                              <SelectItem value="Snack">Snack</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Meal Name</Label>
+                          <Input
+                            value={newMeal.custom_meal_name}
+                            onChange={(e) => setNewMeal({ ...newMeal, custom_meal_name: e.target.value })}
+                            placeholder="e.g., Greek Yogurt Parfait"
+                          />
+                        </div>
+                        <div>
+                          <Label>Notes (optional)</Label>
+                          <Textarea
+                            value={newMeal.notes}
+                            onChange={(e) => setNewMeal({ ...newMeal, notes: e.target.value })}
+                            placeholder="Any additional notes..."
+                          />
+                        </div>
+                        <Button onClick={handleAddMeal} className="w-full" disabled={!newMeal.custom_meal_name}>
+                          Add Meal
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <Button
+                    variant="destructive"
+                    onClick={() => deleteMealPlan(currentPlan.id)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Meals by Date */}
+              {Object.keys(mealsByDate).length === 0 ? (
+                <div className="text-center py-12 glass-card rounded-2xl">
+                  <Utensils className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <p className="text-muted-foreground">No meals added yet. Click "Add Meal" to start planning!</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {Object.entries(mealsByDate)
+                    .sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
+                    .map(([date, meals]) => (
+                      <div key={date} className="glass-card p-6 rounded-2xl">
+                        <h3 className="font-display font-semibold mb-4">
+                          {new Date(date).toLocaleDateString('en-US', {
+                            weekday: 'long',
+                            month: 'long',
+                            day: 'numeric',
+                          })}
+                        </h3>
+                        <div className="space-y-3">
+                          {meals.map((meal) => (
+                            <div
+                              key={meal.id}
+                              className="day-card flex items-center gap-4 p-4 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors group"
+                            >
+                              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${getMealTypeColor(meal.meal_type)} flex items-center justify-center`}>
+                                <Utensils className="w-5 h-5 text-white" />
+                              </div>
+                              <div className="flex-1">
+                                <div className="text-sm text-muted-foreground">{meal.meal_type}</div>
+                                <div className="font-medium">{meal.custom_meal_name || 'Unnamed meal'}</div>
+                                {meal.notes && (
+                                  <div className="text-sm text-muted-foreground mt-1">{meal.notes}</div>
+                                )}
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeMealFromPlan(meal.id)}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
 

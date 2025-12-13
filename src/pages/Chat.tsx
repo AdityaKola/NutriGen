@@ -1,17 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, Sparkles, User, Bot, Loader2 } from 'lucide-react';
+import { Send, Sparkles, User, Bot, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useAIChat } from '@/hooks/useAIChat';
 import gsap from 'gsap';
-
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-}
 
 const suggestedPrompts = [
   'Suggest a high-protein lunch under 500 calories',
@@ -21,16 +15,8 @@ const suggestedPrompts = [
 ];
 
 const Chat = () => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: "Hello! I'm your AI Nutritionist. I can help you with healthy recipes, meal suggestions, calorie tracking, and personalized nutrition advice. What would you like to know today?",
-      timestamp: new Date(),
-    },
-  ]);
+  const { messages, isLoading, sendMessage, clearMessages } = useAIChat();
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -48,37 +34,9 @@ const Chat = () => {
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: input,
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
+    const message = input;
     setInput('');
-    setIsLoading(true);
-
-    // Simulate AI response
-    setTimeout(() => {
-      const responses = [
-        "That's a great question! For a high-protein meal, I'd recommend grilled chicken breast with quinoa and roasted vegetables. This combination provides about 45g of protein and essential nutrients.",
-        "Based on your query, I suggest incorporating more leafy greens and lean proteins into your diet. Would you like me to create a specific meal plan?",
-        "To reduce sugar intake, try swapping sugary snacks for fresh fruits or nuts. Natural alternatives like stevia can also help satisfy sweet cravings without the calories.",
-        "For a balanced breakfast, consider oatmeal with berries and a handful of almonds. This provides complex carbs, antioxidants, and healthy fats to start your day right.",
-      ];
-
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: responses[Math.floor(Math.random() * responses.length)],
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-      setIsLoading(false);
-    }, 1500);
+    await sendMessage(message);
   };
 
   const handlePromptClick = (prompt: string) => {
@@ -108,6 +66,22 @@ const Chat = () => {
 
             {/* Chat Container */}
             <div className="glass-card rounded-2xl overflow-hidden">
+              {/* Header with clear button */}
+              <div className="flex items-center justify-between p-4 border-b border-border/50">
+                <span className="text-sm text-muted-foreground">Conversation</span>
+                {messages.length > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearMessages}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Clear
+                  </Button>
+                )}
+              </div>
+
               {/* Messages */}
               <div className="h-[500px] overflow-y-auto p-6 space-y-6">
                 {messages.map((message) => (
@@ -140,7 +114,7 @@ const Chat = () => {
                           : 'bg-muted text-foreground rounded-tl-md'
                       }`}
                     >
-                      <p className="leading-relaxed">{message.content}</p>
+                      <p className="leading-relaxed whitespace-pre-wrap">{message.content}</p>
                       <span className="text-xs opacity-60 mt-2 block">
                         {message.timestamp.toLocaleTimeString([], {
                           hour: '2-digit',
@@ -194,6 +168,7 @@ const Chat = () => {
                     onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                     placeholder="Ask about nutrition, recipes, or health advice..."
                     className="flex-1 bg-muted/50 border-border/50 focus:border-primary"
+                    disabled={isLoading}
                   />
                   <Button
                     onClick={handleSend}
